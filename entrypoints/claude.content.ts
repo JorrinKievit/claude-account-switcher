@@ -1,40 +1,34 @@
 import { Effect } from "effect";
-import { send } from "@/lib/protocol";
+import { accountEmailOf, logoutItemOf } from "@/lib/account-menu";
+import { nameOf, send } from "@/lib/protocol";
 
 const MARK = "data-account-switcher";
-// ponytail: finds claude.ai's account menu by its "Log out" item (English UI only). Use a stable attribute if claude.ai adds one.
-const LOG_OUT = /^\s*log\s?out\s*$/i;
 
-const findLogOut = (menu: Element) =>
-  Array.from(menu.querySelectorAll('[role="menuitem"]')).find((item) => LOG_OUT.test(item.textContent ?? ""));
-
-const inject = Effect.fn("inject")(function* (menu: Element) {
-  const logOut = findLogOut(menu);
-  if (!logOut || menu.querySelector(`[${MARK}]`)) return;
+const inject = Effect.fn("inject")(function* (menu: Element, logout: Element) {
   menu.setAttribute(MARK, "");
-
-  const { accounts, activeId } = yield* send({ _tag: "List" });
+  const email = accountEmailOf(menu);
+  const { accounts, activeId } = yield* send(email ? { _tag: "Identify", email } : { _tag: "List" });
   const others = accounts.filter((a) => a.id !== activeId);
-  if (others.length === 0 || !logOut.isConnected) return;
+  if (others.length === 0 || !logout.isConnected) return;
 
   for (const account of others) {
-    // Clone a native item so it picks up claude.ai's styling; React handlers aren't copied.
-    const item = logOut.cloneNode(false) as HTMLElement;
+    // A shallow clone of Log out keeps claude.ai's styling. React handlers aren't copied, and the href goes so
+    // a middle click can't log out.
+    const item = logout.cloneNode(false) as HTMLElement;
     item.setAttribute(MARK, account.id);
-    item.removeAttribute("data-highlighted");
-    item.removeAttribute("id");
-    item.textContent = `Switch to ${account.label}`;
+    for (const attr of ["href", "id", "data-highlighted"]) item.removeAttribute(attr);
+    item.textContent = `Switch to ${nameOf(account)}`;
     item.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      item.textContent = `Switching to ${account.label}…`;
+      item.textContent = `Switching to ${nameOf(account)}…`;
       void Effect.runPromise(
         send({ _tag: "Switch", id: account.id }).pipe(
           Effect.catch((error) => Effect.sync(() => alert(`Account switch failed: ${error.message}`))),
         ),
       );
     });
-    logOut.before(item);
+    logout.before(item);
   }
 });
 
@@ -43,7 +37,8 @@ export default defineContentScript({
   main(ctx) {
     const observer = new MutationObserver(() => {
       for (const menu of document.querySelectorAll(`[role="menu"]:not([${MARK}])`)) {
-        void Effect.runPromise(inject(menu).pipe(Effect.ignore));
+        const logout = logoutItemOf(menu);
+        if (logout) void Effect.runPromise(inject(menu, logout).pipe(Effect.ignore));
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });

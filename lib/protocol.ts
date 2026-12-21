@@ -3,7 +3,7 @@ import { browser } from "wxt/browser";
 
 export const Request = Schema.Union([
   Schema.TaggedStruct("List", {}),
-  Schema.TaggedStruct("Save", { label: Schema.String }),
+  Schema.TaggedStruct("Identify", { email: Schema.String }),
   Schema.TaggedStruct("Switch", { id: Schema.String }),
   Schema.TaggedStruct("Remove", { id: Schema.String }),
   Schema.TaggedStruct("AddNew", {}),
@@ -11,11 +11,13 @@ export const Request = Schema.Union([
 export type Request = typeof Request.Type;
 
 export const State = Schema.Struct({
-  accounts: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
+  accounts: Schema.Array(Schema.Struct({ id: Schema.String, email: Schema.NullOr(Schema.String) })),
   activeId: Schema.NullOr(Schema.String),
   signedIn: Schema.Boolean,
 });
 export type State = typeof State.Type;
+
+export const nameOf = (account: { readonly email: string | null }) => account.email ?? "Unnamed account";
 
 export const Response = Schema.Union([Schema.Struct({ state: State }), Schema.Struct({ error: Schema.String })]);
 export type Response = typeof Response.Type;

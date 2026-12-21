@@ -19,7 +19,7 @@ const cookie = (name: string, value: string, expirationDate?: number) => ({
   storeId: "0",
   ...(expirationDate === undefined ? {} : { expirationDate }),
 });
-const signIn = (session: string, org: string) => {
+const signIn = (session: string, org = "org-sollit") => {
   jar.set("sessionKey", { value: session });
   jar.set("lastActiveOrg", { value: org });
 };
@@ -45,34 +45,65 @@ beforeEach(() => {
   });
 });
 
-it.effect("saves, adds and switches accounts without losing either session", () =>
+it.effect("saves every login by itself and switches without losing either session", () =>
   Effect.gen(function* () {
     const switcher = yield* Switcher;
 
-    signIn("sk-work", "org-work");
-    const afterSave = yield* switcher.save("Work");
-    const work = afterSave.accounts[0]!;
-    assert.strictEqual(afterSave.activeId, work.id);
+    signIn("sk-work");
+    const first = yield* switcher.identify("work@sollit.com");
+    const work = first.accounts[0]!;
+    assert.deepStrictEqual(work.email, "work@sollit.com");
+    assert.strictEqual(first.activeId, work.id);
 
     const afterAdd = yield* switcher.addNew;
     assert.deepStrictEqual(jarValues(), { cf_clearance: "cf" });
     assert.isFalse(afterAdd.signedIn);
 
-    signIn("sk-personal", "org-personal");
-    const afterSecond = yield* switcher.save("Personal");
+    signIn("sk-claude", "org-other");
+    const unnamed = yield* switcher.state;
     assert.deepStrictEqual(
-      afterSecond.accounts.map((a) => a.label),
-      ["Work", "Personal"],
+      unnamed.accounts.map((a) => a.email),
+      ["work@sollit.com", null],
     );
+    yield* switcher.identify("claude@sollit.com");
 
     const afterSwitch = yield* switcher.switchTo(work.id);
     assert.strictEqual(afterSwitch.activeId, work.id);
-    assert.deepStrictEqual(jarValues(), { cf_clearance: "cf", sessionKey: "sk-work", lastActiveOrg: "org-work" });
+    assert.deepStrictEqual(jarValues(), { cf_clearance: "cf", sessionKey: "sk-work", lastActiveOrg: "org-sollit" });
+    assert.strictEqual(afterSwitch.accounts.length, 2);
+  }).pipe(Effect.provide(Switcher.layer)),
+);
 
-    signIn("sk-unsaved", "org-x");
-    const blocked = yield* Effect.flip(switcher.switchTo(afterSecond.accounts[1]!.id));
-    assert.strictEqual(blocked._tag, "UnsavedSession");
-    assert.strictEqual(jarValues().sessionKey, "sk-unsaved");
+it.effect("signing in again as a saved email reuses its entry instead of adding a duplicate", () =>
+  Effect.gen(function* () {
+    const switcher = yield* Switcher;
+    signIn("sk-work");
+    const { accounts } = yield* switcher.identify("work@sollit.com");
+    yield* switcher.addNew;
+    signIn("sk-claude");
+    yield* switcher.identify("claude@sollit.com");
+    yield* switcher.addNew;
+
+    signIn("sk-work-again");
+    const merged = yield* switcher.identify("work@sollit.com");
+    assert.deepStrictEqual(
+      merged.accounts.map((a) => a.email),
+      ["work@sollit.com", "claude@sollit.com"],
+    );
+    assert.strictEqual(merged.activeId, accounts[0]!.id);
+  }).pipe(Effect.provide(Switcher.layer)),
+);
+
+it.effect("ignores an email from a stale tab once the active account has one", () =>
+  Effect.gen(function* () {
+    const switcher = yield* Switcher;
+    signIn("sk-work");
+    yield* switcher.identify("work@sollit.com");
+    const after = yield* switcher.identify("claude@sollit.com");
+    assert.deepStrictEqual(
+      after.accounts.map((a) => a.email),
+      ["work@sollit.com"],
+    );
   }).pipe(Effect.provide(Switcher.layer)),
 );
 
@@ -80,7 +111,7 @@ it.effect("refuses to switch to an expired session", () =>
   Effect.gen(function* () {
     const switcher = yield* Switcher;
     jar.set("sessionKey", { value: "sk-old", expirationDate: 1 });
-    const { accounts } = yield* switcher.save("Old");
+    const { accounts } = yield* switcher.identify("old@sollit.com");
     yield* switcher.addNew;
     const error = yield* Effect.flip(switcher.switchTo(accounts[0]!.id));
     assert.strictEqual(error._tag, "SessionExpired");
