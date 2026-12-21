@@ -1,6 +1,8 @@
 {
   "extends": "./.wxt/tsconfig.json",
   "compilerOptions": {
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Repeats WXT's alias relative to the root, so the shadcn CLI resolves @/ to this folder.
+    "paths": { "@/*": ["./*"] }
   }
 }

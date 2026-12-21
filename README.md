@@ -2,7 +2,7 @@
 
 A browser extension that keeps several claude.ai logins in your browser and swaps between them in one click, from the toolbar popup or from claude.ai's own account menu.
 
-Built with [WXT](https://wxt.dev), React, [Effect](https://effect.website) v4, TypeScript, oxlint and oxfmt. The words used for accounts, sessions and switching are defined in [GLOSSARY.md](GLOSSARY.md).
+Built with [WXT](https://wxt.dev), React, [Effect](https://effect.website) v4, [shadcn/ui](https://ui.shadcn.com) on Tailwind CSS v4, TypeScript, oxlint and oxfmt. The words used for accounts, sessions and switching are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## How it works
 

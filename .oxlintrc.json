@@ -12,7 +12,7 @@
     "defineBackground": "readonly",
     "defineContentScript": "readonly"
   },
-  "ignorePatterns": [".output", ".wxt"],
+  "ignorePatterns": [".output", ".wxt", "components/ui"],
   "rules": {
     "react/react-in-jsx-scope": "off",
     "no-underscore-dangle": "off"

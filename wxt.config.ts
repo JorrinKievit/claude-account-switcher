@@ -1,7 +1,9 @@
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
+  vite: () => ({ plugins: [tailwindcss()] }),
   // Under WSL the browser is on Windows: point WXT_OUT_DIR at a Windows folder and load the extension from there.
   outDir: process.env.WXT_OUT_DIR ?? ".output",
   zip: {
