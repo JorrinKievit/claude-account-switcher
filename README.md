@@ -63,7 +63,7 @@ Seats in a Claude Team organization may also fall under the organization's own a
 
 ## Limitations
 
-- The email is read from claude.ai's account menu. If claude.ai changes that menu so the email is no longer plain text above the items, accounts stay unnamed and the "Switch to …" items don't appear. The popup keeps working.
+- The extension finds claude.ai's account menu by its `/logout` link and reads the one email shown in it. If claude.ai drops that link, the "Switch to …" items don't appear; if the menu stops showing the email, new logins stay unnamed. The popup keeps working either way.
 - The injected menu items work with the mouse; claude.ai's menu handles arrow keys itself and skips them. Use the popup for keyboard access.
 - Switching moves every open claude.ai tab to a new chat.
 - The active account can't be removed, because its live session would be saved again right away. Switch to another account first.
