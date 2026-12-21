@@ -71,8 +71,7 @@ button:disabled {
   cursor: default;
 }
 
-button:focus-visible,
-input:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -110,6 +109,13 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+.sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+}
+
 .badge {
   color: var(--accent);
   font-size: 12px;
@@ -132,40 +138,10 @@ input:focus-visible {
   color: var(--fg);
 }
 
-form {
-  display: grid;
-  gap: 6px;
-}
-
-.row {
-  display: flex;
-  gap: 6px;
-}
-
-input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-}
-
-form button,
 .secondary {
   padding: 6px 12px;
-  border-radius: 6px;
-}
-
-form button {
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-fg);
-}
-
-.secondary {
   border: 1px solid var(--line);
+  border-radius: 6px;
   background: none;
 }
 

@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schema, Semaphore } from "effect";
 import { browser, type Browser } from "wxt/browser";
-import type { State } from "./protocol";
+import { nameOf, type State } from "./protocol";
 
 const CLAUDE_URL = "https://claude.ai";
 const SESSION_COOKIE = "sessionKey";
@@ -23,7 +23,7 @@ type StoredCookie = typeof StoredCookie.Type;
 
 const Account = Schema.Struct({
   id: Schema.String,
-  label: Schema.String,
+  email: Schema.NullOr(Schema.String),
   cookies: Schema.Array(StoredCookie),
 });
 type Account = typeof Account.Type;
@@ -35,18 +35,6 @@ export class BrowserError extends Schema.TaggedError<BrowserError>()("BrowserErr
   message: Schema.String,
 }) {}
 
-export class NotSignedIn extends Schema.TaggedError<NotSignedIn>()("NotSignedIn", {}) {
-  override get message() {
-    return "Not signed in on claude.ai. Sign in first, then save.";
-  }
-}
-
-export class UnsavedSession extends Schema.TaggedError<UnsavedSession>()("UnsavedSession", {}) {
-  override get message() {
-    return "The current claude.ai session isn't saved. Save it first so it isn't lost.";
-  }
-}
-
 export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()("AccountNotFound", {
   id: Schema.String,
 }) {
@@ -56,10 +44,10 @@ export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()("Acco
 }
 
 export class SessionExpired extends Schema.TaggedError<SessionExpired>()("SessionExpired", {
-  label: Schema.String,
+  name: Schema.String,
 }) {
   override get message() {
-    return `The saved session for "${this.label}" has expired. Use "Add account", sign in again and save.`;
+    return `The session for ${this.name} has expired. Use "Add another account" and sign in again.`;
   }
 }
 
@@ -141,39 +129,50 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
         );
       });
 
-    /** The live jar plus which saved account it belongs to, matched on the session cookie. */
+    /** The live jar and the saved account it belongs to. A session nobody saved yet is saved here, unnamed. */
     const current = Effect.gen(function* () {
       const accounts = yield* load;
       const jar = yield* readJar;
       const session = sessionOf(jar);
-      const active = session && accounts.find((a) => sessionOf(a.cookies)?.value === session.value);
-      return { accounts, jar, session, active };
+      if (!session) return { accounts, jar, active: undefined };
+      const active = accounts.find((a) => sessionOf(a.cookies)?.value === session.value);
+      if (active) return { accounts, jar, active };
+      const adopted: Account = { id: crypto.randomUUID(), email: null, cookies: jar };
+      const withAdopted = [...accounts, adopted];
+      yield* persist(withAdopted);
+      return { accounts: withAdopted, jar, active: adopted };
     });
 
     const state: Effect.Effect<State, BrowserError> = current.pipe(
-      Effect.map(({ accounts, session, active }) => ({
-        accounts: accounts.map(({ id, label }) => ({ id, label })),
+      Effect.map(({ accounts, active }) => ({
+        accounts: accounts.map(({ id, email }) => ({ id, email })),
         activeId: active?.id ?? null,
-        signedIn: session !== undefined,
+        signedIn: active !== undefined,
       })),
     );
 
-    /** Stores the live jar back into its account so updated cookies are kept. Fails if the session isn't saved anywhere. */
-    const snapshotCurrent = Effect.gen(function* () {
-      const { accounts, jar, session, active } = yield* current;
-      if (session && !active) return yield* new UnsavedSession();
-      return active ? accounts.map((a) => (a.id === active.id ? { ...a, cookies: jar } : a)) : accounts;
-    });
+    /** Stores the live jar back into the active account, so cookies claude.ai updated since are kept. */
+    const snapshotCurrent = current.pipe(
+      Effect.map(({ accounts, jar, active }) =>
+        active ? accounts.map((a) => (a.id === active.id ? { ...a, cookies: jar } : a)) : accounts,
+      ),
+    );
 
-    const save = (label: string) =>
+    // ponytail: trusts the email only for an unnamed active account, so a stale claude.ai tab still showing
+    // another account can't rename or merge a named one. Ceiling: a stale tab opened before a fresh unnamed
+    // login can still mislabel it; add a page-load vs session-change timestamp check if that ever happens.
+    const identify = (email: string) =>
       Effect.gen(function* () {
-        const { accounts, jar, session, active } = yield* current;
-        if (!session) return yield* new NotSignedIn();
-        const name = label.trim() || `Account ${accounts.length + 1}`;
+        const { accounts, active } = yield* current;
+        if (!active || active.email !== null) return;
+        const previous = accounts.find((a) => a.email === email);
+        // Signing in again as a saved email: the old entry keeps its place and takes the new session.
         yield* persist(
-          active
-            ? accounts.map((a) => (a.id === active.id ? { ...a, label: name, cookies: jar } : a))
-            : [...accounts, { id: crypto.randomUUID(), label: name, cookies: jar }],
+          previous
+            ? accounts.flatMap((a) =>
+                a.id === active.id ? [] : a.id === previous.id ? [{ ...a, cookies: active.cookies }] : [a],
+              )
+            : accounts.map((a) => (a.id === active.id ? { ...a, email } : a)),
         );
       });
 
@@ -182,12 +181,12 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
         const accounts = yield* snapshotCurrent;
         const target = accounts.find((a) => a.id === id);
         if (!target) return yield* new AccountNotFound({ id });
+        const now = Date.now() / 1000;
         const session = sessionOf(target.cookies);
-        if (!session || isExpired(session, Date.now() / 1000))
-          return yield* new SessionExpired({ label: target.label });
+        if (!session || isExpired(session, now)) return yield* new SessionExpired({ name: nameOf(target) });
         yield* persist(accounts);
         yield* clearJar;
-        yield* writeJar(target.cookies.filter((c) => !isExpired(c, Date.now() / 1000)));
+        yield* writeJar(target.cookies.filter((c) => !isExpired(c, now)));
         yield* openClaudeTabs("/new");
       });
 
@@ -198,15 +197,20 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
       yield* openClaudeTabs("/login");
     });
 
+    // The active account isn't removable: its live session would be saved again on the next call.
     const remove = (id: string) =>
-      load.pipe(Effect.flatMap((accounts) => persist(accounts.filter((a) => a.id !== id))));
+      current.pipe(
+        Effect.flatMap(({ accounts, active }) =>
+          active?.id === id ? Effect.void : persist(accounts.filter((a) => a.id !== id)),
+        ),
+      );
 
     const exclusive = <A, E>(effect: Effect.Effect<A, E>) =>
       effect.pipe(Effect.andThen(state), Semaphore.withPermit(lock));
 
     return {
       state: exclusive(Effect.void),
-      save: (label: string) => exclusive(save(label)),
+      identify: (email: string) => exclusive(identify(email)),
       switchTo: (id: string) => exclusive(switchTo(id)),
       addNew: exclusive(addNew),
       remove: (id: string) => exclusive(remove(id)),
