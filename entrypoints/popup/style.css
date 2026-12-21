@@ -1,0 +1,193 @@
+:root {
+  --bg: #faf9f5;
+  --fg: #1f1e1d;
+  --muted: #73716b;
+  --line: #e6e3da;
+  --hover: #f0eee6;
+  --accent: #c96442;
+  --accent-fg: #fff;
+  --error: #b3261e;
+  color-scheme: light dark;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #262624;
+    --fg: #f5f4ef;
+    --muted: #a6a39b;
+    --line: #3d3d3a;
+    --hover: #30302e;
+    --error: #f2b8b5;
+  }
+}
+
+body {
+  margin: 0;
+  width: 300px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+main {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+li:hover {
+  background: var(--hover);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.account {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--line);
+  font-weight: 600;
+}
+
+.active .avatar {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.remove {
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.remove:hover {
+  background: var(--line);
+  color: var(--fg);
+}
+
+form {
+  display: grid;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+}
+
+form button,
+.secondary {
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
+form button {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  background: none;
+}
+
+.secondary:hover {
+  background: var(--hover);
+}
+
+.hint,
+.note,
+.error {
+  margin: 0;
+}
+
+.hint,
+.note {
+  color: var(--muted);
+}
+
+.note {
+  font-size: 12px;
+}
+
+.error {
+  color: var(--error);
+}
