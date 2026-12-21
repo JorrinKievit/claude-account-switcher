@@ -44,6 +44,8 @@ pnpm check   # tsc, oxlint, oxfmt --check, vitest
 pnpm fmt     # format
 ```
 
+The icon's source is `assets/icon.svg`. After editing it, run `scripts/icons.sh` to render the PNGs in `public/icon` (needs Google Chrome).
+
 ## Releases
 
 Push a `v*` tag, for example `git tag v0.2.0 && git push origin v0.2.0`. The [release workflow](.github/workflows/release.yml) runs the checks, builds Chrome, Firefox and Edge zips plus a Firefox sources zip, and attaches them to a GitHub release.
