@@ -7,6 +7,8 @@ const SESSION_COOKIE = "sessionKey";
 // Cloudflare cookies belong to the browser, not the account. Swapping them only causes new challenges.
 const BROWSER_COOKIES = new Set(["cf_clearance", "__cf_bm", "_cfuvid"]);
 const STORAGE_KEY = "accounts";
+// Reloading these after a switch would sign the new account out or replace it.
+const AUTH_PAGE = /^\/(login|logout|magic-link)(\/|$)/;
 
 const StoredCookie = Schema.Struct({
   name: Schema.String,
@@ -115,7 +117,7 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
         { discard: true },
       );
 
-    const openClaudeTabs = (path: string) =>
+    const openClaudeTabs = (path: string, keepsPage: (url: string) => boolean = () => false) =>
       Effect.gen(function* () {
         const tabs = yield* browserCall(() => browser.tabs.query({ url: `${CLAUDE_URL}/*` }));
         if (tabs.length === 0) {
@@ -123,8 +125,14 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
           return;
         }
         yield* Effect.forEach(
-          tabs.flatMap((t) => (t.id === undefined ? [] : [t.id])),
-          (tabId) => browserCall(() => browser.tabs.update(tabId, { url: `${CLAUDE_URL}${path}` })),
+          tabs.flatMap(({ id, url }) => (id === undefined ? [] : [{ id, url }])),
+          ({ id, url }) =>
+            // Reload, because updating to the same URL does nothing when it has a #hash.
+            browserCall<unknown>(() =>
+              url && keepsPage(url)
+                ? browser.tabs.reload(id)
+                : browser.tabs.update(id, { url: `${CLAUDE_URL}${path}` }),
+            ),
           { discard: true },
         );
       });
@@ -187,7 +195,7 @@ export class Switcher extends Context.Service<Switcher>()("Switcher", {
         yield* persist(accounts);
         yield* clearJar;
         yield* writeJar(target.cookies.filter((c) => !isExpired(c, now)));
-        yield* openClaudeTabs("/new");
+        yield* openClaudeTabs("/new", (url) => !AUTH_PAGE.test(new URL(url).pathname));
       });
 
     // Clears cookies locally instead of logging out, because logging out revokes the saved session server-side.

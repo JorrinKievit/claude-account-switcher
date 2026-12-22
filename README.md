@@ -6,7 +6,7 @@ Built with [WXT](https://wxt.dev), React, [Effect](https://effect.website) v4, [
 
 ## How it works
 
-claude.ai keeps you signed in with a `sessionKey` cookie. Whenever claude.ai has a session the extension hasn't seen, the extension copies the claude.ai cookies into `chrome.storage.local` as a new saved account. Switching writes the target account's cookies back and moves your claude.ai tabs to a new chat. Cloudflare cookies (`cf_clearance`, `__cf_bm`, `_cfuvid`) stay put because they belong to the browser.
+claude.ai keeps you signed in with a `sessionKey` cookie. Whenever claude.ai has a session the extension hasn't seen, the extension copies the claude.ai cookies into `chrome.storage.local` as a new saved account. Switching writes the target account's cookies back and reloads your claude.ai tabs, so each one stays on its page. Cloudflare cookies (`cf_clearance`, `__cf_bm`, `_cfuvid`) stay put because they belong to the browser.
 
 Accounts are named by email. The extension reads the email that claude.ai shows at the top of its account menu, so a new login stays "Unnamed account" until you open that menu once. If you sign in again with an email that's already saved, that entry gets the new session and no duplicate appears.
 
@@ -67,7 +67,7 @@ Seats in a Claude Team organization may also fall under the organization's own a
 
 - The extension finds claude.ai's account menu by its `/logout` link and reads the one email shown in it. If claude.ai drops that link, the "Switch to …" items don't appear; if the menu stops showing the email, new logins stay unnamed. The popup keeps working either way.
 - The injected menu items work with the mouse; claude.ai's menu handles arrow keys itself and skips them. Use the popup for keyboard access.
-- Switching moves every open claude.ai tab to a new chat.
+- Switching reloads every open claude.ai tab. A page the new account can't open, such as a private chat of the other account, shows whatever claude.ai does for a page without access.
 - The active account can't be removed, because its live session would be saved again right away. Switch to another account first.
 
 ## License
