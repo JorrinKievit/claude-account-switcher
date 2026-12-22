@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { beforeEach } from "vitest";
+import { beforeEach, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { Switcher } from "./switcher";
 
@@ -26,6 +26,7 @@ const signIn = (session: string, org = "org-sollit") => {
 const jarValues = () => Object.fromEntries([...jar].map(([name, c]) => [name, c.value]));
 
 beforeEach(() => {
+  vi.restoreAllMocks();
   fakeBrowser.reset();
   jar.clear();
   jar.set("cf_clearance", { value: "cf" });
@@ -115,5 +116,37 @@ it.effect("refuses to switch to an expired session", () =>
     yield* switcher.addNew;
     const error = yield* Effect.flip(switcher.switchTo(accounts[0]!.id));
     assert.strictEqual(error._tag, "SessionExpired");
+  }).pipe(Effect.provide(Switcher.layer)),
+);
+
+it.effect("switching reloads each claude.ai tab in place, except sign-in and sign-out pages", () =>
+  Effect.gen(function* () {
+    const switcher = yield* Switcher;
+    signIn("sk-work");
+    const { accounts } = yield* switcher.identify("work@sollit.com");
+    yield* switcher.addNew;
+    signIn("sk-claude");
+
+    const tabs = [
+      "https://claude.ai/artifact/abc?v=2#top",
+      "https://claude.ai/login?returnTo=%2Fnew",
+      "https://claude.ai/logout",
+      "https://claude.ai/magic-link#token",
+      "https://claude.ai/login-tips",
+    ].map((url, id) => ({ id, url }));
+    vi.spyOn(fakeBrowser.tabs, "query").mockResolvedValue(tabs as never);
+    const reload = vi.spyOn(fakeBrowser.tabs, "reload").mockImplementation(async () => {});
+    const update = vi.spyOn(fakeBrowser.tabs, "update").mockImplementation((async () => {}) as never);
+
+    yield* switcher.switchTo(accounts[0]!.id);
+    assert.deepStrictEqual(
+      reload.mock.calls.map(([id]) => id),
+      [0, 4],
+    );
+    assert.deepStrictEqual(update.mock.calls as unknown[], [
+      [1, { url: "https://claude.ai/new" }],
+      [2, { url: "https://claude.ai/new" }],
+      [3, { url: "https://claude.ai/new" }],
+    ]);
   }).pipe(Effect.provide(Switcher.layer)),
 );
